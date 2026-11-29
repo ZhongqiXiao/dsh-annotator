@@ -386,6 +386,169 @@ if (!ENABLED) {
 			}
 		});
 
+		// 「改文案」是开关，不是单向按钮：用户点错了、或者改主意了，必须能再点一次撤回，
+		// 连预填的那句要求也一起回到点之前——否则只能手删模板，还会带着标记提交。
+		test(label + '：改文案能再点一次取消，预填要求一并撤回', async (t) => {
+			if (browser === 'ego') return t.skip('ego lite 的窗口接管语义不同，文案动作在 Chrome/Edge 上验');
+
+			const { dir, picker } = makePicker();
+			try {
+				await withServer(async (base) => {
+					await picker.launch({ browser, cwd: dir, url: base + '/text' });
+					await evaluateEventually(
+						picker,
+						'!!document.getElementById("' + OVERLAY_ROOT + '")',
+						(value) => value === true,
+						'拾取层注入',
+					);
+					await picker.setMode('pick');
+					const root = 'document.getElementById("' + OVERLAY_ROOT + '").shadowRoot';
+					const pickElement = async (id) => {
+						await evaluate(
+							picker,
+							'(function(){var el=document.getElementById("' +
+								id +
+								'");var r=el.getBoundingClientRect();' +
+								'var o={bubbles:true,cancelable:true,clientX:r.x+5,clientY:r.y+5,button:0,buttons:0,pointerId:1,pointerType:"mouse",isPrimary:true};' +
+								'el.dispatchEvent(new PointerEvent("pointermove",o));el.dispatchEvent(new PointerEvent("pointerdown",o));' +
+								'el.dispatchEvent(new MouseEvent("click",o));return true})()',
+						);
+						await evaluateEventually(
+							picker,
+							root + '.querySelector(".qacts") ? getComputedStyle(' + root + '.querySelector(".qacts")).display : null',
+							(value) => value === 'flex',
+							'文案动作行露出',
+						);
+					};
+
+					await pickElement('long');
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					await evaluateEventually(
+						picker,
+						root + '.querySelector(".qedit").getAttribute("aria-pressed")',
+						(value) => value === 'true',
+						'第一次点击标为改文案',
+					);
+					// 选中态必须自己写出退路：按钮旁那句提示要说明再点一次会取消。
+					assert.ok(
+						(await evaluate(picker, root + '.querySelector(".qhint").textContent')).includes('再点取消'),
+						'选中后按钮旁要提示怎么取消',
+					);
+					assert.equal(
+						await evaluate(picker, root + '.querySelector(".qedit").getAttribute("aria-label")'),
+						'取消改文案',
+						'读屏标签要说出这是取消开关',
+					);
+					// 卡片只有 364px：提示挤不下就会截断或把按钮顶出卡片，两者都是可见的破绽。
+					const fit = JSON.parse(
+						await evaluate(
+							picker,
+							'(function(){var r=' +
+								root +
+								';var h=r.querySelector(".qhint");var c=r.querySelector(".card");var b=c.getBoundingClientRect();' +
+								'return JSON.stringify({clipped:h.scrollWidth-h.clientWidth>1,card:b.width,overflow:c.scrollWidth-c.clientWidth>1})})()',
+						),
+					);
+					assert.ok(!fit.clipped, '提示文案要能完整显示，不能被省略号截断');
+					assert.ok(!fit.overflow, '提示不能把卡片内容顶出边框');
+					assert.ok(fit.card <= 364, '卡片宽度不应超过设计值 364px');
+					// 再点一次：标记与预填都要回到点之前的状态。
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					assert.equal(
+						await evaluateEventually(
+							picker,
+							root + '.querySelector(".qedit").getAttribute("aria-pressed")',
+							(value) => value === 'false',
+							'第二次点击取消标记',
+						),
+						'false',
+						'再点一次要能取消「改文案」的选中态',
+					);
+					assert.equal(
+						await evaluate(picker, root + '.querySelector(".qedit").textContent'),
+						'改文案',
+						'取消后按钮文案要复原，不能仍显示 ✓',
+					);
+					assert.equal(
+						await evaluate(picker, root + '.querySelector("textarea").value'),
+						'',
+						'取消后预填的改写要求要撤回，不能留在评论框里',
+					);
+					assert.equal(
+						await evaluate(picker, root + '.querySelector(".qhint").textContent'),
+						'',
+						'取消后提示要一并消失，不能留下过期说明',
+					);
+
+					await evaluate(picker, root + '.querySelector(".card button.pri").click(); true');
+					await waitFor(() => picker.snapshot().picks.length > 0, { what: '标注落到 host' });
+					const pick = picker.snapshot().picks[0];
+					assert.ok(!pick.textEdit, '取消后的标注不能带改文案标记');
+					assert.equal(pick.comment, '', '取消后提交的评论应是空的，而不是预填模板');
+
+					// 自己写过评论再点开关：取消只撤标记，不动用户自己的字。
+					await pickElement('h');
+					await evaluate(
+						picker,
+						'(function(){var ta=' +
+							root +
+							'.querySelector("textarea");ta.value="换成一句更短的问候";ta.dispatchEvent(new Event("input",{bubbles:true}));return true})()',
+					);
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					assert.equal(
+						await evaluate(picker, root + '.querySelector("textarea").value'),
+						'换成一句更短的问候',
+						'取消改文案不能删掉用户自己写的评论',
+					);
+					await evaluate(picker, root + '.querySelector(".card button.pri").click(); true');
+					await waitFor(() => picker.snapshot().picks.length > 1, { what: '第二条标注落到 host' });
+					const second = picker.snapshot().picks[1];
+					assert.ok(!second.textEdit, '取消后同样不能带标记');
+					assert.equal(second.comment, '换成一句更短的问候', '普通评论要原样落库');
+
+					// 标了改文案却把预填全删掉再提交：不能交出一条「没有要求」的文案改写，
+					// agent 会拿到「按评论重写」却没有评论可依。
+					await pickElement('h');
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					await evaluate(
+						picker,
+						'(function(){var ta=' +
+							root +
+							'.querySelector("textarea");ta.value="";ta.dispatchEvent(new Event("input",{bubbles:true}));return true})()',
+					);
+					await evaluate(picker, root + '.querySelector(".card button.pri").click(); true');
+					await waitFor(() => picker.snapshot().picks.length > 2, { what: '第三条标注落到 host' });
+					const third = picker.snapshot().picks[2];
+					assert.equal(third.textEdit, true, '标记仍然要跟着标注走');
+					assert.ok(third.comment.includes('优化这段文案'), '空评论要回落到默认改写要求，不能交白卷');
+
+					// 把预填删空再点取消：这是最想反悔的姿势，要回到点之前，而不是留一条空改写。
+					await pickElement('h');
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					await evaluate(
+						picker,
+						'(function(){var ta=' +
+							root +
+							'.querySelector("textarea");ta.value="";ta.dispatchEvent(new Event("input",{bubbles:true}));return true})()',
+					);
+					await evaluate(picker, root + '.querySelector(".qedit").click(); true');
+					assert.equal(
+						await evaluate(picker, root + '.querySelector(".qedit").getAttribute("aria-pressed")'),
+						'false',
+						'预填被删空后仍然能取消',
+					);
+					await evaluate(picker, root + '.querySelector(".card button.pri").click(); true');
+					await waitFor(() => picker.snapshot().picks.length > 3, { what: '第四条标注落到 host' });
+					const fourth = picker.snapshot().picks[3];
+					assert.ok(!fourth.textEdit, '取消后的标注不带改文案标记');
+					assert.equal(fourth.comment, '', '取消后不该再塞回默认改写要求');
+				});
+			} finally {
+				await teardown(picker, dir);
+			}
+		});
+
 		test(label + '：浏览器里新开的标签页会实时出现在标签条', async () => {
 			const { dir, picker } = makePicker();
 			try {

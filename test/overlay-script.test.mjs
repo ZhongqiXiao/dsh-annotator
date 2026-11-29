@@ -225,3 +225,24 @@ test('「改文案」的意图跟着标注一起提交', () => {
 	// 提交后与换标注时都要复位：不复位会让下一条标注莫名带上文案改写要求。
 	assert.ok(OVERLAY_SCRIPT.includes('state.textEdit = false'));
 });
+
+test('「改文案」是能反悔的开关，空评论回落默认要求', () => {
+	// 单向按钮点错后只能手删模板：再有第二次点击必须走取消分支。
+	assert.ok(OVERLAY_SCRIPT.includes('if (state.textEdit) { unmarkTextEdit(); return; }'), '再点一次要取消标记');
+	assert.ok(OVERLAY_SCRIPT.includes('function unmarkTextEdit()'));
+	// 只回滚我们自己预填的那句；用户自己写的要求不能被取消动作删掉。
+	assert.ok(OVERLAY_SCRIPT.includes('state.textEditPrefill && nodes.text.value === TEXT_EDIT_HINT'));
+	// 标了改文案却把评论删空：不能交出一条没有要求的改写。
+	assert.ok(OVERLAY_SCRIPT.includes('if (!comment && !isReference() && state.textEdit) comment = TEXT_EDIT_HINT;'));
+	// 选中态要靠文字说清怎么退出去：只染个色、只留 ✓，用户看不出还能点回去。
+	assert.ok(OVERLAY_SCRIPT.includes('<span class="qhint" aria-live="polite"></span>'), '按钮旁要有常驻提示位');
+	assert.ok(
+		OVERLAY_SCRIPT.includes('nodes.qhint.textContent = prefilled ? '),
+		'提示要区分「默认要求」与「用户自己写的要求」',
+	);
+	assert.ok(OVERLAY_SCRIPT.includes("'再点一次取消'"), '提示要直接写出取消路径');
+	assert.ok(
+		OVERLAY_SCRIPT.includes("nodes.qedit.setAttribute('aria-label', '取消改文案')"),
+		'读屏也要能听出这是取消开关',
+	);
+});

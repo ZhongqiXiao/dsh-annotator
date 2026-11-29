@@ -198,3 +198,15 @@ test('插入对话的文本块对长文案单列「原文」', () => {
 	assert.ok(CLIENT.includes("lines.push('    原文：'"));
 	assert.ok(CLIENT.includes("lines.push('    期望文案：'"));
 });
+
+// 复制出去的东西必须真在剪贴板里：writeText 返回 Promise，不等它，浏览器拒绝时界面照样弹
+// 「已复制」。面板三条复制路径（元素文字 / Markdown / 选择器）现在统一走可等待的 writeClipboard。
+test('面板复制等到剪贴板确认，失败要报错而不是假成功', () => {
+	assert.ok(CLIENT.includes('var writeClipboard = async (text) =>'), '统一走可等待的剪贴板写入');
+	assert.ok(CLIENT.includes('await navigator.clipboard.writeText(value)'), '必须 await 真实结果');
+	assert.ok(CLIENT.includes("document.execCommand('copy')"), '被拒时退回 execCommand');
+	assert.ok(CLIENT.includes('var copyPickText = async (pick)'), '元素文字复制要能等');
+	assert.ok(CLIENT.includes('var copyMarkdown = async () =>'), 'Markdown 复制要能等');
+	assert.ok(!CLIENT.includes('navigator.clipboard?.writeText(text);'), '不许再有不等待结果的裸调用');
+	assert.ok(CLIENT.includes("'复制失败：浏览器未授权剪贴板'"), '失败要说清为什么');
+});
