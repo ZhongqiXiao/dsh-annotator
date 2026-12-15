@@ -2,6 +2,21 @@
 
 [![CI](https://github.com/ZhongqiXiao/dsh-annotator/actions/workflows/ci.yml/badge.svg)](https://github.com/ZhongqiXiao/dsh-annotator/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-annotator)](https://www.npmjs.com/package/dsh-annotator) [![node](https://img.shields.io/badge/node-%3E%3D22-339933)](https://www.npmjs.com/package/dsh-annotator)
 
+> **English summary:** dsh-annotator is a [DeepSeek Harness](https://www.deepseek.com) plugin that lets you pick, annotate, comment on and screenshot elements on a real Chrome, Edge or ego lite page, then hands the CSS selector, page position, comment and screenshot to the agent — so the agent edits the front end you are actually looking at, not a page described in words. It is similar in spirit to the built-in browser in ChatGPT/Codex, but drives your own browser and integrates with the DeepSeek Harness GUI through reference chips in the composer.
+>
+> **Usage:** 2,606 downloads in the last 30 days, as tracked by the [awesome-dsh-plugin / dshmarket catalog](https://awesome-dsh-plugin.com/p/ZhongqiXiao/dsh-annotator/) (last scanned 2026-12-15). Also listed on [dsh-plugin.org](https://dsh-plugin.org/plugins/zhongqixiao/dsh-annotator). The npm package is `dsh-annotator` (verified package, repository backlink matched).
+>
+> **Install:**
+>
+> ```sh
+> # Desktop
+> dsh plugin --profile desktop add dsh-annotator
+> # Web
+> dsh plugin --profile web add dsh-annotator
+> ```
+>
+> Requires Node.js >= 22 and Chrome, Edge or ego lite. MIT licensed. Actively maintained: frequent releases, CI, tests, changelog and contributing guide in this repository. The full documentation below is currently in Chinese; issues and pull requests in English are welcome.
+
 一个 [DeepSeek Harness](https://www.deepseek.com) Desktop 插件：在**真实的 Chrome / Edge / ego lite 页面**上拾取、标注、评论、截图页面元素，并把元素定位 + 评论 + 截图一并交给 agent —— 让 agent 按照「你实际看到的页面」做前端可视化修改。
 
 类似 ChatGPT / Codex 的内置浏览功能，但驱动的是你自己的浏览器，并深度接入 DSH GUI 的输入框（引用芯片机制）。
