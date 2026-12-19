@@ -2,6 +2,17 @@
 
 本文件记录 dsh-annotator 的显著变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.9.2] - 2026-12-19
+
+### Fixed
+
+- **`visual_annotator_read` 不再被 DSH 整次拒收**：0.9.0 改文案给 pick 增加了 `textLength` / `textTruncated` / `textEdit` / `wantedText`，但工具输出 schema 的 `additionalProperties: false` 中没有声明这四个字段，DSH 严格校验会把整次调用判为无效。现在四字段已声明，并补了防 schema 与实现漂移的单测（#38）。
+- **Edge 全新 profile 启动不再多出同步确认弹窗标签**：在登录了微软账号的 Windows 上，Edge 启动会多出 `edge://sync-confirmation-dialog/`，导致标签条凭空多一页、e2e「第一次打开应只有一个页面」失败；`--no-first-run` 压不住它。现在 Edge 默认带 `--disable-sync`，Chrome 与 ego lite 不受影响（#41）。
+
+### Changed
+
+- README 增加英文摘要、安装说明、下载量及第三方插件目录收录链接（#39、#43）。
+
 ## [0.9.1] - 2026-11-29
 
 ### Fixed
