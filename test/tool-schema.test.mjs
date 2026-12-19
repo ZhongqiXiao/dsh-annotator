@@ -70,3 +70,49 @@ test('schema 根必须是 object，且 output 声明 ok 为必填', () => {
 	assert.deepEqual(TOOL_OUTPUT_SCHEMA.required, ['ok']);
 	assert.equal(TOOL_OUTPUT_SCHEMA.properties.ok.type, 'boolean');
 });
+
+test('output schema 声明改文案四字段（issue #38：漏声明会被 DSH 整次拒绝）', () => {
+	const pickItems = TOOL_OUTPUT_SCHEMA.properties.picks.items;
+	// 保留严格校验，不靠放宽 additionalProperties 绕过。
+	assert.equal(pickItems.additionalProperties, false);
+	const pickProps = pickItems.properties;
+	assert.equal(pickProps.textLength.type, 'number');
+	assert.equal(pickProps.textTruncated.type, 'boolean');
+	assert.equal(pickProps.textEdit.type, 'boolean');
+	assert.equal(pickProps.wantedText.type, 'string');
+});
+
+test('含改文案四字段的 pick 样本字段名都在 schema 里声明过（防实现与 schema 漂移）', () => {
+	// 样本键名与 lib/index.js 里 visual_annotator_read 返回的 pick 一一对应。
+	const samplePick = {
+		id: 'p1',
+		selector: '#title',
+		tag: 'h1',
+		text: '旧标题',
+		textLength: 3,
+		textTruncated: false,
+		textEdit: true,
+		wantedText: '新标题',
+		comment: '',
+		shotPath: null,
+		url: 'https://example.com/',
+		pageRect: null,
+		role: 'target',
+		roleSource: 'auto',
+		pageKey: 'example.com/',
+		pageTitle: '',
+		refLabel: '',
+		spec: [],
+		included: true,
+		referenced: false,
+		resend: false,
+		pageClosed: false,
+		pairId: null,
+		pairIds: [],
+		pairedTargets: [],
+	};
+	const declared = TOOL_OUTPUT_SCHEMA.properties.picks.items.properties;
+	for (const key of Object.keys(samplePick)) {
+		assert.ok(Object.hasOwn(declared, key), 'pick 字段未在 schema 声明：' + key);
+	}
+});
