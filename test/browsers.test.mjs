@@ -13,6 +13,7 @@ import {
 	normalizeBrowserId,
 	parseExtraArgs,
 	shouldTrySandboxFallback,
+	syncSuppressionArgs,
 	WINDOW_ENV,
 	windowArgs,
 } from '../lib/shared/browsers.js';
@@ -117,6 +118,17 @@ test('ego lite 不跟着 Chrome 走 --start-maximized（那会让它的窗口变
 	assert.deepEqual(windowArgs('edge', {}), ['--start-maximized']);
 	// 未知 id 与缺省一样，按 Chrome 处理（老载荷只发 url 时走的就是这条）。
 	assert.deepEqual(windowArgs(undefined, {}), ['--start-maximized']);
+});
+
+test('Edge 默认压掉同步确认弹窗，其他浏览器不额外加参数', () => {
+	// 实测（Win11 登录微软账号 + 全新 profile）：Edge 启动后凭空多出一个
+	// edge://sync-confirmation-dialog/ 标签，--no-first-run 压不住它；
+	// --disable-sync 才能让「第一次打开应只有一个页面」成立。Chrome 没有对应弹窗。
+	assert.deepEqual(syncSuppressionArgs('edge'), ['--disable-sync']);
+	assert.deepEqual(syncSuppressionArgs('chrome'), []);
+	assert.deepEqual(syncSuppressionArgs('ego'), []);
+	// 未知 id 与缺省一样，不当 Edge 处理。
+	assert.deepEqual(syncSuppressionArgs(undefined), []);
 });
 
 test('窗口尺寸可以用 ' + WINDOW_ENV + ' 覆盖，三个浏览器一视同仁', () => {
