@@ -93,6 +93,13 @@ dsh web
 
 卸载与更新走同一套入口：侧栏「插件」页里可停用、更新、卸载，命令行则用 `dsh plugin --profile desktop remove dsh-annotator`（Web 端把 `desktop` 换成 `web`，装进哪个 profile 就从哪个卸）。
 
+## 收录
+
+本插件已被以下第三方社区插件目录收录（收录不代表背书）：
+
+- [dsh-plugin.org · dsh-annotator](https://dsh-plugin.org/plugins/zhongqixiao/dsh-annotator)
+- [awesome-dsh-plugin · dsh-annotator](https://awesome-dsh-plugin.com/zh/p/ZhongqiXiao/dsh-annotator)（[dshmarket](https://dshmarket.com) 中搜索 `dsh-annotator` 即可安装）
+
 ## 使用流程
 
 1. 打开 DSH GUI 右侧边栏的 **元素标注** 面板。
